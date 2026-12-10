@@ -3,6 +3,7 @@
  * This program is distributed under the GNU General Public License, version 2.
  * A copy of this license is included with this source.
  *
+ * Copyright 2025-2026, Karl Heyes <heyes.karl@gmail.com>,
  * Copyright 2010-2022, Karl Heyes <karl@kheyes.plus.com>,
  * Copyright 2000-2004, Jack Moffitt <jack@xiph.org>,
  *                      Michael Smith <msmith@xiph.org>,
@@ -83,7 +84,7 @@ typedef struct playlist_log
     unsigned duration;
 } playlist_log;
 
-typedef struct error_log preroll_log;
+typedef struct error_log preroll_log_t;
 
 
 typedef struct ice_config_dir_tag
@@ -197,7 +198,7 @@ typedef struct _mount_proxy {
     unsigned int max_listener_duration;
 
     struct access_log      access_log;
-    preroll_log     preroll_log;
+    preroll_log_t     preroll_log;
 
     char *redirect;
     char *stream_name;
@@ -297,7 +298,7 @@ typedef struct ice_config_tag
 {
     char *config_filename;
 
-    char *gitversion;
+    const char *gitversion;
     char *location;
     char *admin;
 
@@ -374,7 +375,7 @@ typedef struct ice_config_tag
     struct access_log      access_log;
     struct error_log       error_log;
     struct playlist_log    playlist_log;
-    preroll_log     preroll_log;
+    preroll_log_t           preroll_log;
 
     int chroot;
     int chuid;
@@ -407,7 +408,7 @@ int config_mount_ref (mount_proxy *mountinfo, int inc);
 mount_proxy *config_lock_mount (ice_config_t *config, const char *mount);
 mount_proxy *config_find_mount (ice_config_t *config, const char *mount);
 int config_http_copy (ice_config_http_header_t *src, ice_config_http_header_t **dest);
-void config_xml_parse_failure (void*x,  xmlErrorPtr error);
+void config_xml_parse_failure (void *x, const xmlError *error);
 int config_qsizing_conv_a2n (const char *str, uint32_t *p);
 
 int config_rehash(void);

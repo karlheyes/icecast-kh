@@ -3,6 +3,7 @@
  * This program is distributed under the GNU General Public License, version 2.
  * A copy of this license is included with this source.
  *
+ * Copyright 2025-2026, Karl Heyes <heyes.karl@gmail.com>,
  * Copyright 2010-2022, Karl Heyes <karl@kheyes.plus.com>
  * Copyright 2000-2004, Jack Moffitt <jack@xiph.org>,
  *                      Michael Smith <msmith@xiph.org>,
@@ -27,7 +28,7 @@
 int util_timed_wait_for_fd(sock_t fd, int timeout);
 int util_read_header(sock_t sock, char *buff, unsigned long len, int entire);
 int util_check_valid_extension(const char *uri);
-char *util_get_extension(const char *path);
+const char *util_get_extension(const char *path);
 char *util_get_path_from_uri(char *uri);
 char *util_get_path_from_normalised_uri(const char *uri, int use_admin);
 char *util_normalise_uri(const char *uri);

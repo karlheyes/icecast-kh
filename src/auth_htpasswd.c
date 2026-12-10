@@ -3,6 +3,7 @@
  * This program is distributed under the GNU General Public License, version 2.
  * A copy of this license is included with this source.
  *
+ * Copyright 2025-2026, Karl Heyes <heyes.karl@gmail.com>,
  * Copyright 2010-2022, Karl Heyes <karl@kheyes.plus.com>,
  * Copyright 2000-2004, Jack Moffitt <jack@xiph.org>,
  *                      Michael Smith <msmith@xiph.org>,
@@ -108,14 +109,15 @@ static void htpasswd_recheckfile (htpasswd_auth_state *htpasswd)
     int num = 0;
     struct stat file_stat;
     char *sep;
+    char msg[128] = "unknown";
     char line [MAX_LINE_LEN];
 
     if (htpasswd->filename == NULL)
         return;
     if (stat (htpasswd->filename, &file_stat) != 0)
     {
-        const char *msg = strerror (errno);
-        WARN2 ("failed to check status of %s (%s)", htpasswd->filename, msg ? msg : "unknown");
+        ic_strerror_r (errno, msg, sizeof msg);
+        WARN2 ("failed to check status of %s (%s)", htpasswd->filename, msg);
 
         /* Create a dummy users tree for things to use later */
         thread_rwlock_wlock (&htpasswd->file_rwlock);
@@ -135,8 +137,8 @@ static void htpasswd_recheckfile (htpasswd_auth_state *htpasswd)
     passwdfile = fopen (htpasswd->filename, "rb");
     if (passwdfile == NULL)
     {
-        WARN2("Failed to open authentication database \"%s\": %s", 
-                htpasswd->filename, strerror(errno));
+        ic_strerror_r (errno, msg, sizeof msg);
+        WARN2("Failed to open authentication database \"%s\": %s", htpasswd->filename, msg);
         return;
     }
     htpasswd->mtime = file_stat.st_mtime;
@@ -238,6 +240,9 @@ int  auth_get_htpasswd_auth (auth_t *authenticator, config_options_t *options)
 {
     htpasswd_auth_state *state;
 
+    if (authenticator->state)
+        return 0;
+
     authenticator->authenticate = htpasswd_auth;
     authenticator->release = htpasswd_clear;
     authenticator->adduser = htpasswd_adduser;
@@ -293,8 +298,9 @@ static auth_result htpasswd_adduser (auth_t *auth, const char *username, const c
     if (passwdfile == NULL)
     {
         thread_rwlock_unlock (&state->file_rwlock);
-        WARN2("Failed to open authentication database \"%s\": %s", 
-                state->filename, strerror(errno));
+        char buf[128] = "unknown";
+        ic_strerror_r (errno, buf, sizeof buf);
+        WARN2("Failed to open authentication database \"%s\": %s", state->filename, buf);
         return AUTH_FAILED;
     }
 
@@ -327,8 +333,9 @@ static auth_result htpasswd_deleteuser(auth_t *auth, const char *username)
     passwdfile = fopen(state->filename, "rb");
 
     if(passwdfile == NULL) {
-        WARN2("Failed to open authentication database \"%s\": %s", 
-                state->filename, strerror(errno));
+        char buf[128] = "unknown";
+        ic_strerror_r (errno, buf, sizeof buf);
+        WARN2("Failed to open authentication database \"%s\": %s", state->filename, buf);
         thread_rwlock_unlock (&state->file_rwlock);
         return AUTH_FAILED;
     }
@@ -347,8 +354,9 @@ static auth_result htpasswd_deleteuser(auth_t *auth, const char *username)
     tmp_passwdfile = fopen(tmpfile, "wb");
 
     if(tmp_passwdfile == NULL) {
-        WARN2("Failed to open temporary authentication database \"%s\": %s", 
-                tmpfile, strerror(errno));
+        char buf[128] = "unknown";
+        ic_strerror_r (errno, buf, sizeof buf);
+        WARN2("Failed to open temporary authentication database \"%s\": %s", tmpfile, buf);
         fclose(passwdfile);
         free(tmpfile);
         thread_rwlock_unlock (&state->file_rwlock);
@@ -385,14 +393,17 @@ static auth_result htpasswd_deleteuser(auth_t *auth, const char *username)
     /* Now move the contents of the tmp file to the original */
     /* Windows won't let us rename a file if the destination file
        exists...so, lets remove the original first */
+    char msg[128] = "unknown";
     if (remove(state->filename) != 0) {
-        ERROR3("Problem moving temp authentication file to original \"%s\" - \"%s\": %s", 
-                tmpfile, state->filename, strerror(errno));
+        ic_strerror_r (errno, msg, sizeof msg);
+        ERROR3("Problem moving temp authentication file to original \"%s\" - \"%s\": %s",
+                tmpfile, state->filename, msg);
     }
     else {
         if (rename(tmpfile, state->filename) != 0) {
-            ERROR3("Problem moving temp authentication file to original \"%s\" - \"%s\": %s", 
-                    tmpfile, state->filename, strerror(errno));
+            ic_strerror_r (errno, msg, sizeof msg);
+            ERROR3("Problem moving temp authentication file to original \"%s\" - \"%s\": %s",
+                    tmpfile, state->filename, msg);
         }
     }
     free(tmpfile);

@@ -3,12 +3,13 @@
  * This program is distributed under the GNU General Public License, version 2.
  * A copy of this license is included with this source.
  *
+ * Copyright 2025-2026, Karl Heyes <heyes.karl@gmail.com>,
+ * Copyright 2010-2023, Karl Heyes <karl@kheyes.plus.com>
  * Copyright 2000-2004, Jack Moffitt <jack@xiph.org>,
  *                      Michael Smith <msmith@xiph.org>,
  *                      oddsock <oddsock@xiph.org>,
  *                      Karl Heyes <karl@xiph.org>
  *                      and others (see AUTHORS for details).
- * Copyright 2010-2023, Karl Heyes <karl@kheyes.plus.com>
  *
  */
 
@@ -219,8 +220,10 @@ void xslt_initialize(void)
 #endif
     xmlInitParser();
     LIBXML_TEST_VERSION
+#if LIBXML_VERSION < 21200
     xmlSubstituteEntitiesDefault(1);
     xmlLoadExtDtdDefaultValue = 1;
+#endif
 }
 
 
@@ -432,7 +435,9 @@ static int xslt_apply_sheet (xsl_req *x, uint64_t now)
             int failed = stat (fn, &file);
             if (failed)
             {
-                WARN2 ("Error checking for stylesheet file \"%s\": %s", fn, strerror(errno));
+                char msg[128] = "unknown";
+                ic_strerror_r (errno, msg, sizeof msg);
+                WARN2 ("Error checking for stylesheet file \"%s\": %s", fn, msg);
                 break;
             }
 
@@ -647,7 +652,7 @@ int xslt_client (client_t *client)
         // if cache busy then drop further requests
     } while (0);
     xsl_req_clear (x);
-    return client_send_404 (client, NULL);
+    return client_send_404 (client, "Could not provide XSLT file");
 }
 
 
@@ -658,10 +663,13 @@ static int _xslt_transform (xmlDocPtr doc, const char *xslfilename, client_t *cl
     x->doc = doc;
     x->filename = strdup (xslfilename);
     client->aux_data = (uintptr_t)x;
-    client->schedule_ms = client->worker->time_ms;
     client->ops = &xslt_ops;
-    client->connection.discon.time = client->worker->current_time.tv_sec + 3;
-    return client->worker ? client->ops->process (client) : 0;
+    if (client->worker)
+        client->schedule_ms = client->worker->time_ms;
+    else
+        client->schedule_ms = timing_get_time();
+    client->connection.discon.time = (client->schedule_ms / 1000) + 3;
+    return 0;
 }
 
 // entry point for xslt requests

@@ -3,6 +3,7 @@
  * This program is distributed under the GNU General Public License, version 2.
  * A copy of this license is included with this source.
  *
+ * Copyright 2025-2026, Karl Heyes <heyes.karl@gmail.com>,
  * Copyright 2023-2023,  Karl Heyes <karl@kheyes.plus.com>
  */
 
@@ -70,6 +71,7 @@ typedef struct  _ice_http_t
     const char  *in_connection;
     const char  *in_origin;
     char        *in_realm;
+    char        *in_server_id;
 
     client_t    *client;
 

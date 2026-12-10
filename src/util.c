@@ -3,6 +3,7 @@
  * This program is distributed under the GNU General Public License, version 2.
  * A copy of this license is included with this source.
  *
+ * Copyright 2025-2026, Karl Heyes <heyes.karl@gmail.com>,
  * Copyright 2010-2022, Karl Heyes <karl@kheyes.plus.com>
  * Copyright 2000-2004, Jack Moffitt <jack@xiph.org>,
  *                      Michael Smith <msmith@xiph.org>,
@@ -111,8 +112,8 @@ int util_timed_wait_for_fd(sock_t fd, int timeout)
 }
 
 
-char *util_get_extension(const char *path) {
-    char *ext = strrchr(path, '.');
+const char *util_get_extension(const char *path) {
+    const char *ext = strrchr(path, '.');
 
     if(ext == NULL)
         return "";
@@ -122,7 +123,7 @@ char *util_get_extension(const char *path) {
 
 int util_check_valid_extension(const char *uri) {
     int    ret = 0;
-    char    *p2;
+    const char    *p2;
 
     if (uri) {
         p2 = strrchr(uri, '.');
@@ -1037,9 +1038,11 @@ void cached_file_recheck (cache_file_contents *cache, time_t now)
             cached_prune (cache);
             break;
         }
+        char msg[128] = "unknown";
         if (stat (cache->filename, &file_stat) < 0)
         {
-            WARN2 ("failed to check status of \"%s\": %s", cache->filename, strerror(errno));
+            ic_strerror_r (errno, msg, sizeof msg);
+            WARN2 ("failed to check status of \"%s\": %s", cache->filename, msg);
             break;
         }
         if (file_stat.st_mtime == cache->file_mtime)
@@ -1050,7 +1053,8 @@ void cached_file_recheck (cache_file_contents *cache, time_t now)
         file = fopen (cache->filename, "r");
         if (file == NULL)
         {
-            WARN2("Failed to open file \"%s\": %s", cache->filename, strerror (errno));
+            ic_strerror_r (errno, msg, sizeof msg);
+            WARN2("Failed to open file \"%s\": %s", cache->filename, msg);
             break;
         }
 

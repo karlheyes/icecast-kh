@@ -3,6 +3,7 @@
  * This program is distributed under the GNU General Public License, version 2.
  * A copy of this license is included with this source.
  *
+ * Copyright 2025-2026, Karl Heyes <heyes.karl@gmail.com>,
  * Copyright 2010-2022, Karl Heyes <karl@kheyes.plus.com>,
  * Copyright 2000-2004, Jack Moffitt <jack@xiph.org>,
  *                      Michael Smith <msmith@xiph.org>,
@@ -296,7 +297,7 @@ static const char *search_ua_namever (const char *ua, const char *patt)
     int len = strlen (patt);
     while (p)
     {
-       char *s = strstr (p, patt);
+       const char *s = strstr (p, patt);
        if (s)
        {
            int off = 0;
@@ -379,9 +380,12 @@ static int apply_client_tweaks (ice_http_t *http, format_plugin_t *plugin, clien
             const char *uri = httpp_getvar (client->parser, HTTPP_VAR_URI);
             if (uhost)
             {   // trigger a redirect with a random query param, to trick any caching
-                const char *proto = not_ssl_connection (&client->connection) ? "http" : "https";
+                const char *proto = httpp_getvar (client->parser, "x-forwarded-proto");
+                if (proto == NULL)
+                    proto = not_ssl_connection (&client->connection) ? "http" : "https";
                 char sep = (args) ? '&' : '?';
-                char params [512];
+                unsigned plen = 40 + ((args) ? strlen (args) : 0);
+                char params [plen];
                 snprintf (params, sizeof params,"%s%c_ic2=%"PRId64, (args)?args:"", sep, timing_get_time());
                 ice_http_setup_flags (http, client, 302, 0, NULL);
                 ice_http_printf (http, "Location", 0, "%s://%s%s%s", proto, uhost, uri, params);

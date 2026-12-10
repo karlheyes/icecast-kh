@@ -3,6 +3,7 @@
  * This program is distributed under the GNU General Public License, version 2.
  * A copy of this license is included with this source.
  *
+ * Copyright 2025-2026, Karl Heyes <heyes.karl@gmail.com>,
  * Copyright 2010-2023, Karl Heyes <karl@kheyes.plus.com>,
  * Copyright 2000-2004, Jack Moffitt <jack@xiph.org>,
  *                      Michael Smith <msmith@xiph.org>,
@@ -212,8 +213,10 @@ static int recheck_log_file (ice_config_t *config, int *id, const char *file)
         *id = log_open (fn);
         if (*id < 0)
         {
+            char msg[128] = "unknown";
             char buf[1024];
-            snprintf (buf,1024, "could not open log %.300s: %s", fn, strerror(errno));
+            ic_strerror_r (errno, msg, sizeof msg);
+            snprintf (buf,1024, "could not open log %.300s: %s", fn, msg);
             fatal_error (buf);
             return -1;
         }

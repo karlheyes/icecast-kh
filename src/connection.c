@@ -3,6 +3,7 @@
  * This program is distributed under the GNU General Public License, version 2.
  * A copy of this license is included with this source.
  *
+ * Copyright 2025-2026, Karl Heyes <heyes.karl@gmail.com>,
  * Copyright 2010-2022, Karl Heyes <karl@kheyes.plus.com>
  * Copyright 2000-2004, Jack Moffitt <jack@xiph.org>,
  *                      Michael Smith <msmith@xiph.org>,
@@ -334,6 +335,7 @@ static void get_ssl_certificate (ice_config_t *config)
 {
     ssl_ok = 0;
     SSL_CTX *new_ssl_ctx = NULL;
+    char fmt[128] = "";
 
     do
     {
@@ -373,26 +375,27 @@ static void get_ssl_certificate (ice_config_t *config)
         }
         DH_free (dh);
 #endif
+
         if (SSL_CTX_use_certificate_chain_file (new_ssl_ctx, config->cert_file) <= 0)
         {
-            WARN2 ("Invalid cert file %s (%s)", config->cert_file, ERR_reason_error_string (ERR_peek_last_error()));
+            snprintf (fmt, sizeof fmt, "Invalid cert file %s (%%s)", config->cert_file);
             break;
         }
         if (SSL_CTX_use_PrivateKey_file (new_ssl_ctx, config->key_file, SSL_FILETYPE_PEM) <= 0)
         {
-            WARN2 ("Invalid private key file %s (%s)", config->key_file, ERR_reason_error_string (ERR_peek_last_error()));
+            snprintf (fmt, sizeof fmt, "Invalid private key file %s (%%s)", config->key_file);
             break;
         }
         if (config->ca_file && SSL_CTX_load_verify_locations (new_ssl_ctx, config->ca_file, NULL) != 0)
         {
-            WARN2 ("Invalid CA file %s (%s)", config->ca_file, ERR_reason_error_string (ERR_peek_last_error()));
+            snprintf (fmt, sizeof fmt, "Invalid CA file %s (%%s)", config->ca_file);
             break;
         }
         SSL_CTX_set_verify_depth (new_ssl_ctx,1);
 
         if (!SSL_CTX_check_private_key (new_ssl_ctx))
         {
-            ERROR2 ("Invalid %s - Private key does not match cert public key (%s)", config->key_file, ERR_reason_error_string (ERR_peek_last_error()));
+            ERROR2 ("Invalid %s - Private key does not match cert public key (%s)", config->key_file, ERR_error_string (ERR_peek_last_error(), NULL));
             break;
         }
         if (SSL_CTX_set_cipher_list (new_ssl_ctx, config->cipher_list) <= 0)
@@ -413,11 +416,32 @@ static void get_ssl_certificate (ice_config_t *config)
         return;
     } while (0);
 
+    unsigned long e;
+    while (fmt[0] && (e = ERR_get_error()) != 0)
+    {
+        char errmsg [128];
+        if (ERR_SYSTEM_ERROR (e))
+        {
+            if (ic_strerror_r (ERR_GET_REASON(e), errmsg, sizeof errmsg) < 0)
+                continue;
+            WARN1 (fmt, errmsg);
+        }
+        else
+        {
+            ERR_error_string_n (e, errmsg, sizeof (errmsg));
+            WARN1 (fmt, errmsg);
+        }
+    }
+    ERR_clear_error();
+
     if (new_ssl_ctx)
         SSL_CTX_free (new_ssl_ctx);
 
     if (ssl_ctx)
+    {   // use the existing certificate details
+        ssl_ok = 1;
         INFO0 ("SSL not reloaded, will keep using previous certificate/key");
+    }
     else
         INFO0 ("No SSL capability on any configured ports");
 }
@@ -1113,7 +1137,10 @@ static client_t *accept_client (void)
     {
         if (sock_recoverable (sock_error()))
             return NULL;
-        WARN2 ("accept() failed with error %d: %s", sock_error(), strerror(sock_error()));
+        char msg[128] = "unknown";
+        int err = sock_error();
+        ic_strerror_r (err, msg, sizeof msg);
+        WARN2 ("accept() failed with error %d: %s", err, msg);
         thread_sleep (500000);
         return NULL;
     }
@@ -1753,7 +1780,13 @@ int connection_check_pass (http_parser_t *parser, const char *user, const char *
 static int _handle_source_request (client_t *client)
 {
     const char *uri = httpp_getvar (client->parser, HTTPP_VAR_URI);
+    const char *len = httpp_getvar (client->parser, "content-length");
 
+    if (len)
+    {
+        INFO2 ("source %s logging in with a content length header of %s, dropped", uri, len);
+        return client_send_401 (client, NULL);
+    }
     INFO1("Source logging in at mountpoint \"%s\"", uri);
 
     client->flags &= ~CLIENT_KEEPALIVE;
@@ -1778,6 +1811,7 @@ static int _handle_source_request (client_t *client)
 
 static int _handle_stats_request (client_t *client)
 {
+    int ret = 0;
     if (connection_check_admin_pass (client->parser))
         stats_add_listener (client, STATS_ALL);
     else
@@ -1787,9 +1821,16 @@ static int _handle_stats_request (client_t *client)
         if (strcmp (uri, "/admin/streams") == 0 && connection_check_relay_pass (client->parser))
             stats_add_listener (client, STATS_SLAVE|STATS_GENERAL);
         else
-            return auth_add_listener (uri, client);
+        {
+            char *norm_uri = util_normalise_uri (uri);
+            if (norm_uri)
+                ret = auth_add_listener (norm_uri, client);
+            else
+                ret = client_send_400 (client, "invalid request URI");
+            free (norm_uri);
+        }
     }
-    return 0;
+    return ret;
 }
 
 

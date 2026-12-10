@@ -3,6 +3,7 @@
  * This program is distributed under the GNU General Public License, version 2.
  * A copy of this license is included with this source.
  *
+ * Copyright 2025-2026, Karl Heyes <heyes.karl@gmail.com>,
  * Copyright 2010-2022, Karl Heyes <karl@kheyes.plus.com>,
  * Copyright 2000-2004, Jack Moffitt <jack@xiph.org>,
  *                      Michael Smith <msmith@xiph.org>,
@@ -534,7 +535,10 @@ static int add_authenticated_listener (const char *mount, mount_proxy *mountinfo
         /* If the file exists, then transform it, otherwise, write a 404 */
         config_release_mount (mountinfo);
         DEBUG0("Stats request, sending XSL transformed stats");
-        return stats_transform_xslt (client, mount);
+        if (stats_transform_xslt (client, mount) < 0)
+            return -1;
+        client_add_incoming (client); // maybe not on worker
+        return 0;
     }
 
     ret = source_add_listener (mount, mountinfo, client);
@@ -567,6 +571,7 @@ static int auth_postprocess_listener (auth_client *auth_user)
         return 0;
 
     client->flags = auth_user->flags;
+    client->mount = NULL;   // clear this here to avoid freed memory on auth_user cleanup
 
     if ((auth_user->flags & CLIENT_AUTHENTICATED) == 0)
     {
@@ -601,15 +606,20 @@ void auth_postprocess_source (auth_client *auth_user)
         const char *req = httpp_getvar (client->parser, HTTPP_VAR_URI);
 
         auth_user->client = NULL;
-        if (strcmp (req, "/admin.cgi") == 0 || strncmp ("/admin/metadata", req, 15) == 0)
+        switch (client->parser->req_type)
         {
+        case httpp_req_get:
             DEBUG2 ("metadata request (%s, %s)", req, mount);
             admin_mount_request (client);
-        }
-        else
-        {
+            break;
+        case httpp_req_source:
+        case httpp_req_put:
             DEBUG1 ("on mountpoint %s", mount);
             source_startup (client, mount);
+            break;
+        default:
+            INFO1 ("unsupported request type on %s", mount);
+            client_send_400 (client, "Unsupported");
         }
         return;
     }

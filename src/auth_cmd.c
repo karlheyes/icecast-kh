@@ -3,6 +3,7 @@
  * This program is distributed under the GNU General Public License, version 2.
  * A copy of this license is included with this source.
  *
+ * Copyright 2025-2026, Karl Heyes <heyes.karl@gmail.com>,
  * Copyright 2012-2022, Karl Heyes <karl@kheyes.plus.com>
  * Copyright 2000-2004, Jack Moffitt <jack@xiph.org>,
  *                      Michael Smith <msmith@xiph.org>,
@@ -341,7 +342,9 @@ static auth_result auth_cmd_client (auth_client *auth_user)
                 DEBUG1 ("Waiting on pid %ld", (long)pid);
                 if (waitpid (pid, &wstatus, 0) < 0)
                 {
-                    ERROR1("waitpid error %s", strerror(errno));
+                    char msg[128] = "unknown";
+                    ic_strerror_r (errno, msg, sizeof msg);
+                    ERROR1("waitpid error %s", msg);
                     break;
                 }
                 if (WIFEXITED(wstatus))
@@ -418,6 +421,9 @@ static void release_thread_data (auth_t *auth, void *thread_data)
 int auth_get_cmd_auth (auth_t *authenticator, config_options_t *options)
 {
     auth_cmd *state;
+
+    if (authenticator->state)
+        return 0;
 
     authenticator->authenticate = auth_cmd_client;
     authenticator->release = cmd_clear;
