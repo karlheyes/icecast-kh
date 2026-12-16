@@ -35,6 +35,7 @@ typedef struct connection_tag connection_t;
 #include "net/sock.h"
 
 extern struct _client_functions http_request_ops;
+extern int header_timeout;
 
 struct connection_tag
 {

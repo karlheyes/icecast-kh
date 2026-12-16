@@ -364,6 +364,18 @@ static char *encode_userpass (const char *user, const char *pass)
 }
 
 
+/* wait for the relay connection to have something to read, ssl may already have
+ * data buffered that the socket does not show */
+static int relay_wait_readable (connection_t *con, int timeout_ms)
+{
+#ifdef HAVE_OPENSSL
+    if (con->ssl && SSL_pending (con->ssl) > 0)
+        return 1;
+#endif
+    return util_timed_wait_for_fd (con->sock, timeout_ms);
+}
+
+
 static http_parser_t *relay_get_response (client_t *client)
 {
     http_parser_t *parser = NULL;
@@ -380,7 +392,18 @@ static http_parser_t *relay_get_response (client_t *client)
     client_set_queue (client, NULL);
     char storage [8192], *b = storage;
     int remain = sizeof storage, data_len = 0;
+    // the socket is blocking here, so bound the wait for the headers by header-timeout
+    time_t deadline = time (NULL) + header_timeout;
     do {
+        long wait_ms = (long)(deadline - time (NULL)) * 1000;
+        int ready = wait_ms > 0 ? relay_wait_readable (&client->connection, wait_ms) : 0;
+        if (ready == 0)
+        {
+            WARN1 ("no response headers received within %d seconds", header_timeout);
+            return NULL;
+        }
+        if (ready < 0)
+            continue;   // eg interrupted, the deadline still applies
         int len = client_read_bytes (client, b, remain);
         if (len <= 0)
         {
