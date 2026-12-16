@@ -723,6 +723,7 @@ static int command_reset_stats (client_t *client, source_t *source, int response
     xmlDocSetRootElement(doc, node);
     xmlNewChild(node, NULL, XMLSTR("message"), XMLSTR(msg));
     xmlNewChild(node, NULL, XMLSTR("return"), XMLSTR("1"));
+    thread_rwlock_unlock (&source->lock);
     return admin_send_response (doc, client, response, "response.xsl");
 }
 
