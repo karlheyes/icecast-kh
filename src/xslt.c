@@ -371,7 +371,10 @@ static int _apply_sheet (xsl_req *x)
     char    **params = NULL;
 
     if (sheet == NULL)
+    {
+        thread_rwlock_unlock (&sheet_lock);
         return -1;
+    }
     if (client->parser->queryvars)
     {
         // annoying but we need to surround the args with ' when passing them in
