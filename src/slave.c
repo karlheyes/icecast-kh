@@ -1284,6 +1284,7 @@ static void slave_startup (void)
     stats_global (config);
     workers_adjust (config->workers_count);
     yp_initialize (config);
+    header_timeout = config->header_timeout;   // relays read headers before the connection thread sets it
     update_relays (config);
     config_release_config();
 
