@@ -1050,6 +1050,8 @@ static int source_queue_advance (client_t *client)
                 continue;
             }
         }
+        else if (ret > 0)
+            continue;   // partial block send, eg stopped at an icy metadata boundary
         break;
     }
     if (written)
