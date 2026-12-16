@@ -2913,7 +2913,7 @@ void source_setup_listener (source_t *source, client_t *client)
     client->mount = source->mount;
     client->flags &= ~CLIENT_IN_FSERVE;
 
-    if (client->respcode)
+    if (client->respcode && (client->refbuf == NULL || (client->refbuf->flags & BUFFER_CONTAINS_HDR) == 0))
         client->check_buffer = http_source_introfile; // may need incomplete data sending
     else
         client->check_buffer = http_source_listener; // special case for headers
